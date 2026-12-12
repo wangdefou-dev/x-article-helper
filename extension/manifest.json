@@ -1,21 +1,41 @@
 {
   "manifest_version": 3,
   "name": "X 长文助手",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "在得否的文章页点「发到 X 长文」，自动把标题、封面、正文和配图放进 X 长文草稿。",
-  "permissions": ["storage"],
-  "background": { "service_worker": "bg.js" },
+  "permissions": [
+    "storage",
+    "alarms"
+  ],
+  "background": {
+    "service_worker": "bg.js"
+  },
   "content_scripts": [
     {
-      "matches": ["https://vps.defou.ai/*", "https://year.defou.ai/*", "https://www.wangdefou.com/*", "https://wangdefou.com/*", "http://localhost/*", "http://127.0.0.1/*"],
-      "js": ["source.js"],
+      "matches": [
+        "https://vps.defou.ai/*",
+        "https://year.defou.ai/*",
+        "https://www.wangdefou.com/*",
+        "https://wangdefou.com/*",
+        "http://localhost/*",
+        "http://127.0.0.1/*"
+      ],
+      "js": [
+        "source.js"
+      ],
       "run_at": "document_start"
     },
     {
-      "matches": ["https://x.com/compose/articles*"],
-      "js": ["x.js"],
+      "matches": [
+        "https://x.com/compose/articles*"
+      ],
+      "js": [
+        "x.js"
+      ],
       "run_at": "document_idle"
     }
   ],
-  "icons": { "128": "icon.png" }
+  "icons": {
+    "128": "icon.png"
+  }
 }

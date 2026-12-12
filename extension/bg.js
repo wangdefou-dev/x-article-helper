@@ -17,3 +17,14 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     return true;
   }
 });
+
+// 自动更新：扩展文件夹里的版本号变了（比如拉了新代码），就自己重新加载，不用去 chrome://extensions 点刷新
+async function checkUpdate() {
+  try {
+    const disk = await (await fetch(chrome.runtime.getURL("manifest.json"), { cache: "no-store" })).json();
+    if (disk.version !== chrome.runtime.getManifest().version) chrome.runtime.reload();
+  } catch {}
+}
+chrome.alarms.create("check-update", { periodInMinutes: 1 });
+chrome.alarms.onAlarm.addListener((a) => a.name === "check-update" && checkUpdate());
+chrome.runtime.onStartup.addListener(checkUpdate);
