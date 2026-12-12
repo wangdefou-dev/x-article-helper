@@ -1,0 +1,37 @@
+// 文章页：告诉页面插件已安装；页面点按钮时，把稿子和图片打包交给后台。
+document.documentElement.dataset.xArticleHelper = "1";
+
+const toDataUrl = (blob) => new Promise((ok, no) => {
+  const r = new FileReader();
+  r.onload = () => ok(r.result);
+  r.onerror = no;
+  r.readAsDataURL(blob);
+});
+
+async function grab(src) {
+  const res = await fetch(new URL(src, location.href));
+  if (!res.ok) throw new Error(`图片下载失败：${src}`);
+  const blob = await res.blob();
+  return { name: src.split("/").pop().split("?")[0] || "image.jpg", type: blob.type || "image/jpeg", data: await toDataUrl(blob) };
+}
+
+window.addEventListener("message", async (ev) => {
+  if (ev.source !== window || ev.data?.type !== "x-article-helper:send") return;
+  const say = (state, text) => window.postMessage({ type: "x-article-helper:state", state, text }, "*");
+  try {
+    const el = document.getElementById("x-article");
+    if (!el) throw new Error("这个页面没有可发送的文章");
+    const a = JSON.parse(el.textContent);
+    say("busy", "正在打包图片…");
+    const job = {
+      title: a.title,
+      html: a.html,
+      cover: a.cover ? await grab(a.cover) : null,
+      images: await Promise.all((a.images || []).map(async (im) => ({ ...(await grab(im.src)), caption: im.caption || "" }))),
+    };
+    await chrome.runtime.sendMessage({ type: "send", job });
+    say("done", "已在新标签页打开 X，正在自动填写");
+  } catch (e) {
+    say("error", e.message || String(e));
+  }
+});
