@@ -29,9 +29,11 @@ window.addEventListener("message", async (ev) => {
       cover: a.cover ? await grab(a.cover) : null,
       images: await Promise.all((a.images || []).map(async (im) => ({ ...(await grab(im.src)), caption: im.caption || "" }))),
     };
+    if (!chrome.runtime?.id) throw new Error("扩展刚更新过，刷新这个页面再点");
     await chrome.runtime.sendMessage({ type: "send", job });
     say("done", "已在新标签页打开 X，正在自动填写");
   } catch (e) {
-    say("error", e.message || String(e));
+    const m = e.message || String(e);
+    say("error", /context invalidated/i.test(m) ? "扩展刚更新过，刷新这个页面再点" : m);
   }
 });

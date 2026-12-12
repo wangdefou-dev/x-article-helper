@@ -10,18 +10,60 @@ async function wait(fn, ms = 20000) {
   return null;
 }
 
-let box;
+// 右上角进度面板：每一步打勾，做完停在那里，点 × 关掉
+let box, list, head;
+const steps = [];
+function el(tag, css, text) {
+  const e = document.createElement(tag);
+  if (css) e.style.cssText = css;
+  if (text != null) e.textContent = text;
+  return e;
+}
+function ui() {
+  if (box) return;
+  box = el("div",
+    "position:fixed;z-index:2147483647;top:20px;right:20px;width:300px;padding:18px 20px 16px;border-radius:16px;background:#fffdf9;color:#161412;" +
+    "font:14px/1.6 -apple-system,'PingFang SC',sans-serif;box-shadow:0 18px 48px rgba(0,0,0,.28)");
+  const top = el("div", "display:flex;align-items:center;gap:10px;margin-bottom:10px");
+  top.append(el("b", "flex:1;font-size:15px", "X 长文助手"));
+  const close = el("button", "border:0;background:none;font-size:20px;line-height:1;cursor:pointer;color:#888", "×");
+  close.setAttribute("aria-label", "关闭");
+  close.onclick = () => box.remove();
+  top.append(close);
+  head = el("div", "font-weight:600;color:#b4321f;margin-bottom:8px");
+  list = el("ol", "list-style:none;margin:0;padding:0");
+  box.append(top, head, list);
+  document.body.appendChild(box);
+}
+function draw() {
+  list.replaceChildren(
+    ...steps.map((s) => {
+      const mark = s.state === "done" ? "✓" : s.state === "error" ? "!" : s.state === "doing" ? "●" : "○";
+      const color = s.state === "done" ? "#2d7a4f" : s.state === "todo" ? "#aaa" : "#b4321f";
+      const li = el("li", `display:flex;gap:10px;padding:3px 0;color:${s.state === "todo" ? "#999" : "#161412"}`);
+      li.append(el("span", `width:16px;text-align:center;color:${color};font-weight:700`, mark), el("span", "", s.text));
+      return li;
+    }),
+  );
+}
+function plan(texts) {
+  ui();
+  steps.length = 0;
+  texts.forEach((text) => steps.push({ text, state: "todo" }));
+  draw();
+}
+function step(i, state = "doing", text) {
+  steps.forEach((s, k) => {
+    if (k < i && s.state !== "error") s.state = "done";
+  });
+  steps[i].state = state;
+  if (text) steps[i].text = text;
+  draw();
+}
 function toast(text, state = "busy") {
-  if (!box) {
-    box = document.createElement("div");
-    box.style.cssText =
-      "position:fixed;z-index:2147483647;right:24px;bottom:24px;max-width:360px;padding:14px 18px;border-radius:14px;" +
-      "font:600 14px/1.6 -apple-system,'PingFang SC',sans-serif;color:#fff;box-shadow:0 12px 32px rgba(0,0,0,.25);transition:background .2s";
-    document.body.appendChild(box);
-  }
-  box.style.background = state === "error" ? "#8a1c12" : state === "done" ? "#161412" : "#b4321f";
-  box.textContent = text;
-  if (state === "done") setTimeout(() => box?.remove(), 8000);
+  ui();
+  head.textContent = text;
+  head.style.color = state === "error" ? "#b4321f" : state === "done" ? "#2d7a4f" : "#b4321f";
 }
 
 function fileOf(img) {
@@ -62,7 +104,11 @@ function selectText(root, needle) {
 }
 
 async function run(job) {
-  toast("X 长文助手：正在新建草稿…");
+  const n = job.images.length;
+  plan(["新建草稿", "填标题", job.cover ? "上传封面" : "没有封面，跳过", "贴入正文", ...(n ? [`插入配图 0/${n}`] : []), "保存草稿"]);
+  const IMG = 4, SAVE = n ? 5 : 4;
+  toast("正在自动填写，别切走这个标签页");
+  step(0);
   if (!/\/compose\/articles\/edit\//.test(location.pathname)) {
     const write = await wait(() =>
       [...document.querySelectorAll("button,a[role=button]")].find((b) => /^\s*(Write|撰写|撰寫|写文章|写作)\s*$/.test(b.innerText)),
@@ -80,12 +126,12 @@ async function run(job) {
   if (!title || !ed) throw new Error("编辑器没加载出来，刷新后在文章页再点一次");
   await sleep(600);
 
-  toast("正在填标题…");
+  step(1);
   Object.getOwnPropertyDescriptor(Object.getPrototypeOf(title), "value").set.call(title, job.title);
   title.dispatchEvent(new Event("input", { bubbles: true }));
 
+  step(2);
   if (job.cover) {
-    toast("正在上传封面…");
     const coverInput = fileInputs().find((i) => !/video/.test(i.accept));
     if (coverInput) {
       putFile(coverInput, fileOf(job.cover));
@@ -93,7 +139,7 @@ async function run(job) {
     }
   }
 
-  toast("正在填正文…");
+  step(3);
   ed.focus();
   const dt = new DataTransfer();
   dt.setData("text/html", job.html);
@@ -103,7 +149,7 @@ async function run(job) {
 
   for (let i = 0; i < job.images.length; i++) {
     const mark = `[[IMG${String(i).padStart(2, "0")}]]`;
-    toast(`正在插入配图 ${i + 1}/${job.images.length}…`);
+    step(IMG, "doing", `插入配图 ${i + 1}/${n}`);
     if (!selectText(ed, mark)) continue;
     document.dispatchEvent(new Event("selectionchange"));
     await sleep(150);
@@ -127,8 +173,14 @@ async function run(job) {
   }
 
   const left = (ed.innerText.match(/\[\[IMG\d+\]\]/g) || []).length;
+  if (n) step(IMG, left ? "error" : "done", left ? `还有 ${left} 张图没插进去，手动补一下` : `插入配图 ${n}/${n}`);
+  step(SAVE);
+  await wait(() => /Saved|已保存/.test(document.body.innerText), 8000);
+  step(SAVE, "done", "草稿已保存");
+  steps.forEach((s) => s.state === "doing" && (s.state = "done"));
+  draw();
   window.scrollTo({ top: 0, behavior: "smooth" });
-  toast(left ? `草稿已保存，但还有 ${left} 张图没插进去，手动补一下` : "已放进草稿 ✓ 检查一遍，没问题自己点 Publish", left ? "error" : "done");
+  toast(left ? "草稿已保存，但有图片没插上" : "已放进草稿，检查一遍，没问题自己点 Publish", left ? "error" : "done");
 }
 
 (async () => {
@@ -141,6 +193,6 @@ async function run(job) {
   try {
     await run(job);
   } catch (e) {
-    toast(`X 长文助手：${e.message || e}`, "error");
+    toast(e.message || String(e), "error");
   }
 })();
