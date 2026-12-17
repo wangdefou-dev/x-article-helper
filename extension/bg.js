@@ -8,6 +8,12 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     });
     return true;
   }
+  if (msg.type === "report") {
+    // 远程推送（编辑页一键推送、澳洲 Mac 代办）：把结果回报给服务器，编辑页上就能看到
+    if (/^https:\/\/vps\.defou\.ai\/share\/_xjob\//.test(msg.url || ""))
+      fetch(msg.url, { method: "POST", mode: "no-cors", body: JSON.stringify({ state: msg.state, text: msg.text }) }).catch(() => {});
+    return false;
+  }
   if (msg.type === "claim") {
     const key = `job:${sender.tab.id}`;
     chrome.storage.session.get(key).then(async (v) => {

@@ -25,6 +25,7 @@ window.addEventListener("message", async (ev) => {
     say("busy", "正在打包图片…");
     const job = {
       title: a.title,
+      report: a.report || null,
       html: a.html,
       cover: a.cover ? await grab(a.cover) : null,
       images: await Promise.all((a.images || []).map(async (im) => ({ ...(await grab(im.src)), caption: im.caption || "" }))),

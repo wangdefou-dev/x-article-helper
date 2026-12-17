@@ -181,6 +181,10 @@ async function run(job) {
   draw();
   window.scrollTo({ top: 0, behavior: "smooth" });
   toast(left ? "草稿已保存，但有图片没插上" : "已放进草稿，检查一遍，没问题自己点 Publish", left ? "error" : "done");
+  report(job, "final", left ? `已放进 X 草稿，但有 ${left} 张图没插上` : "已放进 X 草稿");
+}
+function report(job, state, text) {
+  if (job?.report) chrome.runtime.sendMessage({ type: "report", url: job.report, state, text }).catch(() => {});
 }
 
 (async () => {
@@ -191,8 +195,10 @@ async function run(job) {
   }
   if (!job) return;
   try {
+    report(job, "running", "正在 X 里填写标题、封面和正文");
     await run(job);
   } catch (e) {
     toast(e.message || String(e), "error");
+    report(job, "error", "X 长文助手：" + (e.message || String(e)));
   }
 })();
