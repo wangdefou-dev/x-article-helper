@@ -1,5 +1,20 @@
 // 文章页：告诉页面插件已安装；页面点按钮时，把稿子和图片打包交给后台。
-document.documentElement.dataset.xArticleHelper = "1";
+document.documentElement.dataset.xArticleHelper = chrome.runtime.getManifest().version;
+// X 那边填写的进度（远程推送时由文章页转报给服务器）
+chrome.runtime.onMessage.addListener((msg) => {
+  if (msg?.type === "x-state") window.postMessage({ type: "x-article-helper:state", state: msg.state, text: msg.text, from: "x" }, "*");
+});
+chrome.storage.onChanged.addListener((ch, area) => {
+  if (area !== "local") return;
+  let mine = null;
+  try { mine = JSON.parse(document.getElementById("x-article")?.textContent || "{}").report; } catch {}
+  for (const [k, v] of Object.entries(ch)) {
+    if (mine && k === "xr:" + mine && v.newValue) {
+      window.postMessage({ type: "x-article-helper:state", state: v.newValue.state, text: v.newValue.text, from: "x" }, "*");
+      if (["final", "error"].includes(v.newValue.state)) chrome.storage.local.remove(k);
+    }
+  }
+});
 
 const toDataUrl = (blob) => new Promise((ok, no) => {
   const r = new FileReader();
@@ -16,6 +31,11 @@ async function grab(src) {
 }
 
 window.addEventListener("message", async (ev) => {
+  if (ev.source === window && ev.data?.type === "x-article-helper:log") {
+    const v = await chrome.storage.local.get("log");
+    window.postMessage({ type: "x-article-helper:logdata", log: v.log || [] }, "*");
+    return;
+  }
   if (ev.source !== window || ev.data?.type !== "x-article-helper:send") return;
   const say = (state, text) => window.postMessage({ type: "x-article-helper:state", state, text }, "*");
   try {

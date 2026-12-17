@@ -184,7 +184,15 @@ async function run(job) {
   report(job, "final", left ? `已放进 X 草稿，但有 ${left} 张图没插上` : "已放进 X 草稿");
 }
 function report(job, state, text) {
-  if (job?.report) chrome.runtime.sendMessage({ type: "report", url: job.report, state, text }).catch(() => {});
+  dbg(`report ${state} ${text} url=${job?.report ? "有" : "无"}`);
+  if (!job?.report) return;
+  // 两条路：写进扩展存储，由打开它的文章页转报（同源最稳）；再直接发一次
+  chrome.storage.local.set({ ["xr:" + job.report]: { state, text, t: Date.now() } }).catch((e) => dbg("存储失败 " + e.message));
+  fetch(job.report, { method: "POST", mode: "no-cors", body: JSON.stringify({ state, text }) }).catch((e) => dbg("直发失败 " + e.message));
+}
+// 调试日志：最近 50 条，文章页上 postMessage({type:"x-article-helper:log"}) 能读到
+function dbg(t) {
+  chrome.storage.local.get("log").then((v) => chrome.storage.local.set({ log: [...(v.log || []), new Date().toLocaleTimeString() + " x " + t].slice(-50) })).catch(() => {});
 }
 
 (async () => {
@@ -193,6 +201,7 @@ function report(job, state, text) {
     job = ((await chrome.runtime.sendMessage({ type: "claim" })) || {}).job;
     if (!job) await sleep(400);
   }
+  dbg(`claim ${job ? "拿到稿子" : "没有稿子"} ${location.pathname}`);
   if (!job) return;
   try {
     report(job, "running", "正在 X 里填写标题、封面和正文");
