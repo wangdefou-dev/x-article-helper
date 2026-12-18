@@ -32,8 +32,8 @@ async function grab(src) {
 
 window.addEventListener("message", async (ev) => {
   if (ev.source === window && ev.data?.type === "x-article-helper:log") {
-    const v = await chrome.storage.local.get("log");
-    window.postMessage({ type: "x-article-helper:logdata", log: v.log || [] }, "*");
+    const v = await chrome.storage.local.get(["log", "bglog"]);
+    window.postMessage({ type: "x-article-helper:logdata", log: v.log || [], bglog: v.bglog || [] }, "*");
     return;
   }
   if (ev.source !== window || ev.data?.type !== "x-article-helper:send") return;
