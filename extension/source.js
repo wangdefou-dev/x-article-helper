@@ -36,6 +36,11 @@ window.addEventListener("message", async (ev) => {
     window.postMessage({ type: "x-article-helper:logdata", log: v.log || [], bglog: v.bglog || [] }, "*");
     return;
   }
+  if (ev.source === window && (ev.data?.type === "x-article-helper:list-tabs" || ev.data?.type === "x-article-helper:close-tabs")) {
+    const r = await chrome.runtime.sendMessage({ type: ev.data.type.split(":")[1], ids: ev.data.ids });
+    window.postMessage({ type: "x-article-helper:tabs-result", r }, "*");
+    return;
+  }
   if (ev.source !== window || ev.data?.type !== "x-article-helper:send") return;
   const say = (state, text) => window.postMessage({ type: "x-article-helper:state", state, text }, "*");
   try {

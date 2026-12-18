@@ -23,6 +23,12 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
       fetch(msg.url, { method: "POST", body: JSON.stringify({ state: msg.state, text: msg.text }) }).catch(() => {});
     return false;
   }
+  // 维护用：从得否的页面列出 / 关闭标签页（只认 vps.defou.ai 发来的请求）
+  if ((msg.type === "list-tabs" || msg.type === "close-tabs") && /^https:\/\/vps\.defou\.ai\//.test(sender.tab?.url || "")) {
+    if (msg.type === "list-tabs") chrome.tabs.query({}).then((ts) => reply(ts.map((t) => ({ id: t.id, win: t.windowId, url: t.url, title: t.title, active: t.active, group: t.groupId }))));
+    else chrome.tabs.remove(msg.ids).then(() => reply({ ok: true }), (e) => reply({ ok: false, err: e.message }));
+    return true;
+  }
   if (msg.type === "claim") {
     const key = `job:${sender.tab.id}`;
     chrome.storage.session.get(key).then(async (v) => {
